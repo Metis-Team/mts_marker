@@ -7,6 +7,9 @@ on:
     branches:
     - release
 
+permissions:
+  contents: read
+
 jobs:
   build:
     if: github.repository == 'Metis-Team/mts_marker' && ! contains(github.event.head_commit.message, '[ci skip]')
@@ -18,10 +21,12 @@ jobs:
       SHA_SHORT: ${{ env.SHA_SHORT }}
     steps:
     - name: Checkout the source code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Setup HEMTT
-      uses: arma-actions/hemtt@main
+      uses: arma-actions/hemtt@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Authenticated API requests to avoid rate limits
 
     - name: Setup Tools
       run: |
@@ -60,7 +65,7 @@ jobs:
       run: mv .hemttout/release .hemttout/@${{ env.MOD_NAME }}
 
     - name: Upload Artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ env.MOD_NAME }}
         path: .hemttout/@*
@@ -73,9 +78,11 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/release'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Create GitHub release draft
     steps:
     - name: Download Artifacts
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
 
     - name: Prepare Archives
       run: |
@@ -86,7 +93,7 @@ jobs:
 
     - name: Prepare GitHub Release
       id: release_drafter
-      uses: release-drafter/release-drafter@v6
+      uses: release-drafter/release-drafter@v8
       with:
         name: Version ${{ needs.build.outputs.VERSION_SHORT }}
         tag: v${{ needs.build.outputs.VERSION }}
@@ -95,7 +102,7 @@ jobs:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Upload mod archive to GitHub Release
-      uses: shogo82148/actions-upload-release-asset@v1.7.7
+      uses: shogo82148/actions-upload-release-asset@v1.10.7
       with:
         upload_url: ${{ steps.release_drafter.outputs.upload_url }}
         asset_path: ./${{ needs.build.outputs.MOD_NAME }}_${{ needs.build.outputs.VERSION_SHORT }}.zip
